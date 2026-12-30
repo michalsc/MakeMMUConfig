@@ -10,6 +10,10 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+/* The Emu68 section is found by its first and last line. The first one has the version after this text */
+#define SECTION_START   "; --- Emu68 section"
+#define SECTION_END     "; --- end of Emu68 section ---"
+
 /*
     Writes the MMU-Configuration for the areas found by scanAreas(). With section_only the
     header and ClearTTx are left out, so that the text can be appended to another file.

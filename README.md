@@ -14,14 +14,39 @@ the output starts with a warning.
 
 ## Usage
 
+Write a new template and look at it first:
+
     MakeMMUConfig TO=RAM:MMU-Configuration
     Ed RAM:MMU-Configuration
     Copy RAM:MMU-Configuration ENVARC:
 
+Or bring an existing file up to date, for example after a change in `config.txt`:
+
+    MakeMMUConfig UPDATE
+
 | Option | Meaning |
 |---|---|
-| `TO` | file to write, the console if left out |
-| `SECTION` | only the Emu68 part, without the header and `ClearTTx`, to append it to the output of `BuildMMUConfig.rexx` |
+| `TO` | file to write, the console if left out. With `UPDATE` the file to update, `ENVARC:MMU-Configuration` if left out |
+| `SECTION` | only the Emu68 part, without the header and `ClearTTx`, to append it to another file, e.g. the output of `BuildMMUConfig.rexx` |
+| `UPDATE` | update an existing file, see below |
+
+### UPDATE
+
+The Emu68 part of the file starts with the line `; --- Emu68 section` and ends with `; --- end of Emu68 section ---`.
+`UPDATE` replaces everything from the first of these lines to the second and keeps the rest of the file as it is. Put
+lines of your own before or after the section, never inside it.
+
+- A file without the section, for example one written by `BuildMMUConfig.rexx`, gets it added at the end. It has to be
+  the end: of two lines for the same area the later one wins, and an older line would undo the Emu68 one.
+- A missing file is written as a whole template.
+- If only one of the two lines is there, or one of them twice, nothing is changed and the return code is 10.
+
+The new text goes to a file with `.new` appended to its name first, and only then does the old file get renamed with
+`.bak` appended. `SetCacheMode` lines outside the section which set up an area of the section are listed on the
+console, with the information whether they come before the section (and are overridden by it) or after it (and
+override it). The return code is 5 then.
+
+mmu.library reads the file when it starts, so the change takes effect with the next boot.
 
 ## Sources
 
@@ -34,6 +59,7 @@ the output starts with a warning.
 | Camera buffer | `unicam-mem` of `/emu68` | `valid cacheinhibit noio` |
 | CMA | `reg` of `/emu68/cma…` | `valid cacheinhibit noio` |
 | VideoCore memory, Pi 3 and 4 | mailbox tag 0x00010006 through `mailbox.resource` | `valid writethrough noio` |
+| ROM board of Emu68 | always, as `For 28019 2 SetCacheMode {base} {size} writethrough rom`: the virtual Zorro III board with the ROM modules and the device tree, which Emu68 maps read only | `writethrough rom` |
 | RAM | `/memory`, written as comments only: exec has it, so mmu.library sets it up | – |
 
 Emu68 ignores the cache modes of pages at the moment. The modes fit the memory anyway, and the IO flag keeps MuForce

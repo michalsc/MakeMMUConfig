@@ -83,12 +83,16 @@ void writeConfig(const char *version, int section_only)
                   ";** read on startup by the mmu.library. This template was written by    **\n"
                   ";** MakeMMUConfig from the device tree of this machine. Check it, then  **\n"
                   ";** copy it to ENVARC:MMU-Configuration.                                **\n"
-                  ";*************************************************************************\n\n");
+                  ";*************************************************************************\n\n"
+                  "ClearTTx        ;ignore all TTx registers\n\n");
     }
 
-    putString("; --- Emu68 section, written by ");
+    putString(SECTION_START ", written by ");
     putString(version);
-    putString(" ---\n; Emu68: ");
+    putString(" ---\n"
+              "; MakeMMUConfig UPDATE replaces everything up to the end line of this\n"
+              "; section. Put lines of your own after it.\n"
+              "; Emu68: ");
     putProperty("/emu68", "idstring");
     putString("\n; Machine: ");
     putProperty("/", "model");
@@ -101,9 +105,6 @@ void writeConfig(const char *version, int section_only)
                   ";          dtoverlay=m68k,mmu to config.txt, or mmu.library will find\n"
                   ";          no MMU.\n\n");
     }
-
-    if (!section_only)
-        putString("ClearTTx        ;ignore all TTx registers\n\n");
 
     putString("; RAM of the 68k from /memory. devicetree.resource adds it to exec and\n"
               "; mmu.library maps it from the exec memory list, nothing to do here:\n");
@@ -120,12 +121,16 @@ void writeConfig(const char *version, int section_only)
         putString(" more areas were found but not written\n");
     }
 
+    putString("\n; ROM board of Emu68 (virtual Zorro III, manufacturer 28019, product 2):\n"
+              "; its ROM, the modules and the device tree, mapped read only\n"
+              "For 28019 2 SetCacheMode {base} {size} writethrough rom\n");
+
     putString("\n; Not in the device tree, add by hand if a driver of yours needs it:\n"
               "; - small fixed mappings of Emu68 outside the windows above (Pi 5:\n"
               ";   timer, SDHCI, GIO_AON, V3D, fan controller and others)\n"
               "; - buffers Emu68 maps after boot (Pi 5 display buffer)\n"
               "; Use:  SetCacheMode from <base> size <size> valid cacheinhibit io\n"
-              "; --- end of Emu68 section ---\n");
+              SECTION_END "\n");
 
     flushOutput();
 }

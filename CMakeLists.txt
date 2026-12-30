@@ -18,6 +18,7 @@ add_executable(MakeMMUConfig
     src/scan.c
     src/regions.c
     src/config.c
+    src/update.c
     src/output.c
 )
 
