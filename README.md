@@ -52,17 +52,19 @@ mmu.library reads the file when it starts, so the change takes effect with the n
 
 | Area | Where it comes from | Mode written |
 |---|---|---|
-| Peripherals, Pi 3 and 4 | `ranges` of `/soc` and `/scb`, only the entries Emu68 moved into its window at 0x80000000 and above | `valid cacheinhibit io` |
-| Peripherals, Pi 5 | `ranges` of `/soc@…` and `/emu68/bcm2712-mmio` | `valid cacheinhibit io` |
-| PCIe window | `emu68,pci-mmio-virt` and `-size` of the node `pcie0` in `/aliases`, on the Pi 5 `bar-virt` of `/emu68/bcm2712-pcie1` | `valid cacheinhibit io` |
-| RTG frame buffer | `vc4-mem` of `/emu68` | `valid writethrough noio` |
+| Peripherals, Pi 3 and 4 | `ranges` of `/soc` and `/scb`, only the entries Emu68 moved into its window at 0x80000000 and above | `valid cacheinhibit iospace` |
+| Peripherals, Pi 5 | `ranges` of `/soc@…` and `/emu68/bcm2712-mmio` | `valid cacheinhibit iospace` |
+| PCIe window | `emu68,pci-mmio-virt` and `-size` of the node `pcie0` in `/aliases`, on the Pi 5 `bar-virt` of `/emu68/bcm2712-pcie1` | `valid cacheinhibit iospace` |
+| RTG frame buffer | `vc4-mem` of `/emu68` | `valid cacheinhibit nonserial imprecise` |
 | Camera buffer | `unicam-mem` of `/emu68` | `valid cacheinhibit noio` |
 | CMA | `reg` of `/emu68/cma…` | `valid cacheinhibit noio` |
-| VideoCore memory, Pi 3 and 4 | mailbox tag 0x00010006 through `mailbox.resource` | `valid writethrough noio` |
-| ROM board of Emu68 | always, as `For 28019 2 SetCacheMode {base} {size} writethrough rom`: the virtual Zorro III board with the ROM modules and the device tree, which Emu68 maps read only | `writethrough rom` |
+| VideoCore memory, Pi 3 and 4 | mailbox tag 0x00010006 through `mailbox.resource` | `valid cacheinhibit nonserial imprecise` |
+| PowerPC boot stack and ROM | 0xffef0000, 1 MB, if `/emu68` has `enable-ppc`. The 68k uses the stack for the first handshake with the PowerPC | `valid cacheinhibit` |
+| Kickstart ROM larger than 512K | 0xe00000 and 0xf00000 (512K each) and 0xa80000 (1MB), where Emu68 maps such ROMs. An area is set up if a resident module of exec lies in it, otherwise the line is written as a comment. The areas are not read: on some machines 0xa00000-0xbfffff are mirrors of the CIAs | `valid copyback rom` |
+| ROM board of Emu68 | always, as `For 28019 2 SetCacheMode {base} {size} valid copyback rom`: the virtual Zorro III board with the ROM modules and the device tree, which Emu68 maps read only | `valid copyback rom` |
 | RAM | `/memory`, written as comments only: exec has it, so mmu.library sets it up | – |
 
-Emu68 ignores the cache modes of pages at the moment. The modes fit the memory anyway, and the IO flag keeps MuForce
+Emu68 ignores the cache modes of pages at the moment. The modes fit the memory anyway, and `IOSPACE` keeps MuForce
 from reading registers. Areas which overlap, or which are in the exec memory list, get a warning in the output.
 
 ## Not covered

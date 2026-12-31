@@ -15,7 +15,8 @@
 enum RegionKind {
     REGION_DEVICE,          /* registers: cacheinhibit, marked as IO space */
     REGION_UNCACHED,        /* memory used for DMA: cacheinhibit, not IO space */
-    REGION_WRITETHROUGH     /* frame buffers: writethrough, not IO space */
+    REGION_VIDEO,           /* video memory: cacheinhibit, nonserial, imprecise */
+    REGION_SHARED           /* memory the PowerPC and the 68k share: cacheinhibit */
 };
 
 struct Region {

@@ -8,6 +8,8 @@
 */
 
 #include <exec/types.h>
+#include <exec/execbase.h>
+#include <exec/resident.h>
 
 #include <proto/exec.h>
 #include <proto/devicetree.h>
@@ -20,9 +22,17 @@
 /* Lowest address of the window in which Emu68 maps peripherals for the 68k (AS_BASE in address_space.h) */
 #define WINDOW_BASE     0x80000000
 
+/*
+    Boot stack of the PowerPC (64K below 0xfff00000) and its ROM above it. The 68k uses the
+    stack for the first handshake with the PowerPC, see PPC_ExecutionLoop.cpp of Emu68
+*/
+#define PPC_SHARED_BASE     0xffef0000
+#define PPC_SHARED_SIZE     0x00100000
+
 /* Mailbox property tag: base and size of the VideoCore memory */
 #define TAG_GET_VC_MEMORY   0x00010006
 
+extern struct ExecBase *SysBase;
 APTR DeviceTreeBase;
 APTR MailboxBase;
 
@@ -189,7 +199,7 @@ static void addEmu68Nodes(APTR emu68)
 {
     APTR child = NULL;
 
-    addPair(emu68, "vc4-mem", REGION_WRITETHROUGH, "RTG frame buffer (vc4-mem)");
+    addPair(emu68, "vc4-mem", REGION_VIDEO, "RTG frame buffer (vc4-mem)");
     addPair(emu68, "unicam-mem", REGION_UNCACHED, "camera buffer (unicam-mem)");
 
     while ((child = DT_GetChild(emu68, child)))
@@ -241,7 +251,7 @@ static void addVideoCoreMemory(void)
     MB_RawCommand(command);
 
     if (command[0] != 0xffffffff && command[6] != 0)
-        addRegion(command[5], command[6], REGION_WRITETHROUGH, "VideoCore memory", NULL);
+        addRegion(command[5], command[6], REGION_VIDEO, "VideoCore memory", NULL);
 }
 
 int openResources(void)
@@ -264,6 +274,9 @@ void scanAreas(void)
     addBusRanges(findRootChild("soc"), 0);
     addBusRanges(findRootChild("scb"), 1);
     addPCIeWindow();
+
+    if (DT_FindProperty(DT_OpenKey((CONST_STRPTR)"/emu68"), (CONST_STRPTR)"enable-ppc"))
+        addRegion(PPC_SHARED_BASE, PPC_SHARED_SIZE, REGION_SHARED, "shared by the PowerPC and the 68k", NULL);
 
     sortRegions();
 }
@@ -289,6 +302,52 @@ void putProperty(const char *path, const char *name)
             value++;
         }
     }
+}
+
+/*
+    Places of a ROM larger than 512K, as Emu68 maps them (start.c). Their contents are not read:
+    0xa00000-0xbfffff are mirrors of the CIAs on some machines, and reading a CIA has side effects.
+    The resident modules exec has found tell instead which of them the ROM uses.
+*/
+static const struct {
+    uint32_t base;
+    uint32_t size;
+    const char *name;
+} rom_areas[] = {
+    { 0x00a80000, 0x00100000, "ROM above 1MB (2MB ROMs)" },
+    { 0x00e00000, 0x00080000, "extended ROM (1MB and 2MB ROMs)" },
+    { 0x00f00000, 0x00080000, "copy of the extended ROM (1MB ROMs)" },
+};
+
+static int hasResident(uint32_t base, uint32_t size)
+{
+    APTR *list = (APTR *)SysBase->ResModules;
+
+    while (list && *list)
+    {
+        uint32_t address = (uint32_t)*list;
+
+        /* An entry with the highest bit set links to the next table */
+        if (address & 0x80000000)
+        {
+            list = (APTR *)(address & 0x7fffffff);
+            continue;
+        }
+
+        if (address >= base && address - base < size)
+            return 1;
+
+        list++;
+    }
+
+    return 0;
+}
+
+void forEachRomArea(void (*function)(uint32_t base, uint32_t size, int found, const char *name))
+{
+    for (uint32_t i = 0; i < sizeof(rom_areas) / sizeof(rom_areas[0]); i++)
+        function(rom_areas[i].base, rom_areas[i].size, hasResident(rom_areas[i].base, rom_areas[i].size),
+                 rom_areas[i].name);
 }
 
 void forEachMemory(void (*function)(uint32_t base, uint32_t size))

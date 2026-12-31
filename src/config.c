@@ -21,11 +21,13 @@ static const char *cacheMode(uint8_t kind)
     switch (kind)
     {
         case REGION_DEVICE:
-            return "valid cacheinhibit io";
+            return "valid cacheinhibit iospace";
         case REGION_UNCACHED:
             return "valid cacheinhibit noio";
+        case REGION_VIDEO:
+            return "valid cacheinhibit nonserial imprecise";
         default:
-            return "valid writethrough noio";
+            return "valid cacheinhibit";
     }
 }
 
@@ -38,6 +40,19 @@ static void putMemory(uint32_t base, uint32_t size)
     putString(" (");
     putDec(size >> 20);
     putString(" MB)\n");
+}
+
+static void putRomArea(uint32_t base, uint32_t size, int found, const char *name)
+{
+    putString(found ? "SetCacheMode    from " : ";SetCacheMode   from ");
+    putHex(base);
+    putString(" size ");
+    putHex(size);
+    putChar(' ');
+    putPadded("valid copyback rom", 38);
+    putString(" ; ");
+    putString(name);
+    putString(found ? "\n" : ", not in use\n");
 }
 
 static int overlaps(const struct Region *a, const struct Region *b)
@@ -54,7 +69,7 @@ static void putRegion(uint32_t index)
     putString(" size ");
     putHex(region->size);
     putChar(' ');
-    putPadded(cacheMode(region->kind), 24);
+    putPadded(cacheMode(region->kind), 38);
     putString(" ; ");
     putString(region->name);
     putChar('\n');
@@ -97,7 +112,7 @@ void writeConfig(const char *version, int section_only)
     putString("\n; Machine: ");
     putProperty("/", "model");
     putString("\n; Emu68 ignores the cache modes of pages for now. They are given as they\n"
-              "; fit the memory, and the IO flag keeps MuForce from reading registers.\n\n");
+              "; fit the memory, and IOSPACE keeps MuForce from reading registers.\n\n");
 
     if (!isMMUAllowed())
     {
@@ -121,15 +136,19 @@ void writeConfig(const char *version, int section_only)
         putString(" more areas were found but not written\n");
     }
 
+    putString("\n; Parts of a Kickstart ROM larger than 512K. Areas holding resident modules\n"
+              "; are set up, the others are comments: enable them if your ROM uses them\n");
+    forEachRomArea(putRomArea);
+
     putString("\n; ROM board of Emu68 (virtual Zorro III, manufacturer 28019, product 2):\n"
               "; its ROM, the modules and the device tree, mapped read only\n"
-              "For 28019 2 SetCacheMode {base} {size} writethrough rom\n");
+              "For 28019 2 SetCacheMode {base} {size} valid copyback rom\n");
 
     putString("\n; Not in the device tree, add by hand if a driver of yours needs it:\n"
               "; - small fixed mappings of Emu68 outside the windows above (Pi 5:\n"
               ";   timer, SDHCI, GIO_AON, V3D, fan controller and others)\n"
               "; - buffers Emu68 maps after boot (Pi 5 display buffer)\n"
-              "; Use:  SetCacheMode from <base> size <size> valid cacheinhibit io\n"
+              "; Use:  SetCacheMode from <base> size <size> valid cacheinhibit iospace\n"
               SECTION_END "\n");
 
     flushOutput();

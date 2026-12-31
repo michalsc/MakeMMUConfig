@@ -24,6 +24,12 @@ int isMMUAllowed(void);
 /* Writes a string property as a line of text, nothing if it is missing */
 void putProperty(const char *path, const char *name);
 
+/*
+    Calls the function for every area where Emu68 can place parts of a Kickstart ROM larger
+    than 512K. found is 1 if a resident module of exec lies in the area, so the ROM uses it
+*/
+void forEachRomArea(void (*function)(uint32_t base, uint32_t size, int found, const char *name));
+
 /* Calls the function for every RAM block of /memory */
 void forEachMemory(void (*function)(uint32_t base, uint32_t size));
 
